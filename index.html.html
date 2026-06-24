@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<title>Борлуулалтын мэдээ — Dashboard</title>
+<style>
+  :root{
+    --bg:#0F1410;
+    --panel:#161D17;
+    --panel-2:#1C241D;
+    --line: rgba(214,222,210,0.10);
+    --ink:#E9EDE6;
+    --ink-dim:#9DA89B;
+    --accent:#C98A3E;      /* concrete/brass blueprint accent */
+    --accent-2:#5E8A6B;    /* survey green */
+    --sold: #C98A3E;
+    --rented: #5E8A6B;
+    --barter: #7C8AA8;
+    --reserved:#B7B36B;
+    --vacant: #2C362C;
+    --vacant-border:#46523F;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 28px 80px;}
+
+  /* ---- Header ---- */
+  .masthead{display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:28px;flex-wrap:wrap;gap:14px;}
+  .masthead h1{font-family: Georgia, 'Times New Roman', serif; font-weight:600;
+    font-size:30px;letter-spacing:0.2px;margin:0;color:var(--ink);}
+  .masthead .sub{color:var(--ink-dim);font-size:13px;margin-top:6px;letter-spacing:0.4px;
+    font-family: 'Courier New', monospace;text-transform:uppercase;}
+  .datestamp{font-family:'Courier New',monospace;color:var(--ink-dim);font-size:12px;text-align:right;}
+
+  /* ---- Tabs ---- */
+  .tabs{display:flex;gap:8px;margin-bottom:26px;}
+  .tab{padding:10px 22px;border:1px solid var(--line);border-radius:2px;cursor:pointer;
+    font-size:13px;letter-spacing:0.6px;text-transform:uppercase;color:var(--ink-dim);
+    background:var(--panel);transition:all .15s ease;font-weight:600;}
+  .tab.active{color:var(--bg);background:var(--accent);border-color:var(--accent);}
+  .tab:not(.active):hover{color:var(--ink);border-color:var(--ink-dim);}
+
+  .proj{display:none;}
+  .proj.active{display:block;}
+
+  /* ---- KPI row ---- */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);margin-bottom:28px;}
+  .kpi{background:var(--panel);padding:20px 22px;}
+  .kpi .label{font-size:11px;letter-spacing:0.8px;text-transform:uppercase;color:var(--ink-dim);
+    font-family:'Courier New',monospace;margin-bottom:10px;}
+  .kpi .value{font-family:Georgia,serif;font-size:28px;color:var(--ink);font-weight:600;}
+  .kpi .value span{font-size:15px;color:var(--ink-dim);font-weight:400;margin-left:4px;}
+  .kpi.accent .value{color:var(--accent);}
+  .kpi-pct{margin-top:8px;font-family:'Courier New',monospace;font-size:12px;color:var(--ink-dim);}
+
+  /* ---- Grid layout: elevation + status ---- */
+  .grid{display:grid;grid-template-columns: 1.15fr 1fr;gap:1px;background:var(--line);
+    border:1px solid var(--line);margin-bottom:1px;}
+  .panel{background:var(--panel);padding:24px 26px;}
+  .panel h2{font-family:Georgia,serif;font-size:15px;margin:0 0 4px;color:var(--ink);font-weight:600;}
+  .panel .desc{font-size:11.5px;color:var(--ink-dim);margin-bottom:18px;font-family:'Courier New',monospace;}
+
+  /* Elevation (building cross-section) */
+  .elevation{display:flex;flex-direction:column-reverse;gap:3px;}
+  .floor-row{display:flex;align-items:center;gap:10px;}
+  .floor-label{width:80px;flex-shrink:0;font-family:'Courier New',monospace;font-size:11px;color:var(--ink-dim);text-align:right;}
+  .floor-bar{flex:1;display:flex;height:21px;border-radius:1px;overflow:visible;background:var(--vacant);
+    border:1px solid var(--line);}
+  .seg{height:100%;transition:opacity .15s;position:relative;cursor:default;}
+  .seg:hover{opacity:0.85;}
+  .seg .tip{
+    position:absolute; bottom:calc(100% + 7px); left:0; transform:none;
+    background:#0A0D0A; color:var(--ink); border:1px solid var(--accent);
+    padding:5px 9px; border-radius:2px; font-family:'Courier New',monospace; font-size:11px;
+    white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .12s ease, transform .12s ease;
+    z-index:5;
+  }
+  .seg .tip::after{
+    content:''; position:absolute; top:100%; left:10px; transform:none;
+    border:5px solid transparent; border-top-color:var(--accent);
+  }
+  .seg:hover .tip{opacity:1; transform:translateY(-2px);}
+  .floor-total{width:62px;flex-shrink:0;font-family:'Courier New',monospace;font-size:10.5px;color:var(--ink-dim);}
+
+  /* Legend */
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);}
+  .legend-item{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-dim);}
+  .swatch{width:11px;height:11px;border-radius:1px;flex-shrink:0;}
+
+  /* Status breakdown bars */
+  .status-bars{display:flex;flex-direction:column;gap:14px;}
+  .status-row .top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px;}
+  .status-row .top .name{color:var(--ink);font-weight:600;}
+  .status-row .top .nums{font-family:'Courier New',monospace;color:var(--ink-dim);}
+  .status-track{height:10px;background:rgba(255,255,255,0.04);border-radius:1px;overflow:hidden;}
+  .status-fill{height:100%;border-radius:1px;}
+
+  /* Donut */
+  .donut-wrap{display:flex;align-items:center;justify-content:center;margin:6px 0 22px;}
+
+  /* Table */
+  .table-panel{background:var(--panel);padding:24px 26px;border:1px solid var(--line);border-top:none;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{text-align:left;font-family:'Courier New',monospace;font-size:10.5px;text-transform:uppercase;
+    letter-spacing:0.5px;color:var(--ink-dim);padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;}
+  th.num,td.num{text-align:right;}
+  td{padding:9px 10px;border-bottom:1px solid var(--line);color:var(--ink);}
+  tr:hover td{background:rgba(255,255,255,0.025);}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  .name-toggle{cursor:pointer;color:var(--accent);font-family:'Courier New',monospace;font-size:11.5px;
+    letter-spacing:0.3px;border-bottom:1px dotted var(--accent);padding-bottom:1px;}
+  .name-toggle:hover{color:var(--ink);}
+
+  .amt-toggle{cursor:pointer;color:var(--accent);font-family:'Courier New',monospace;font-size:11.5px;
+    letter-spacing:0.3px;border-bottom:1px dotted var(--accent);padding-bottom:1px;}
+  .amt-toggle:hover{color:var(--ink);}
+  .kpi .amt-toggle{font-size:22px;border-bottom:none;font-family:Georgia,serif;}
+
+  /* Finance section */
+  .fin-panel{background:var(--panel);padding:24px 26px;border:1px solid var(--line);border-top:none;}
+  .fin-flag{display:inline-block;font-size:10px;letter-spacing:0.5px;text-transform:uppercase;
+    font-family:'Courier New',monospace;color:#B7B36B;border:1px solid #B7B36B;border-radius:2px;
+    padding:3px 7px;margin-left:10px;vertical-align:middle;}
+  .fin-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);margin:16px 0 24px;}
+  .fin-kpis .kpi{background:var(--panel-2);padding:18px 20px;}
+  .month-chart{display:flex;align-items:flex-end;gap:6px;height:130px;margin:18px 0 8px;
+    border-bottom:1px solid var(--line);padding-bottom:0;}
+  .month-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .month-bar .bar{width:100%;background:var(--accent);border-radius:1px 1px 0 0;position:relative;min-height:2px;}
+  .month-bar .bar .tip{
+    position:absolute; bottom:calc(100% + 7px); left:0; transform:none;
+    background:#0A0D0A; color:var(--ink); border:1px solid var(--accent);
+    padding:5px 9px; border-radius:2px; font-family:'Courier New',monospace; font-size:11px;
+    white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .12s ease;
+  }
+  .month-bar .bar:hover .tip{opacity:1;}
+  .month-bar .lbl{margin-top:6px;font-size:10px;color:var(--ink-dim);font-family:'Courier New',monospace;
+    writing-mode:vertical-rl;text-orientation:mixed;height:46px;}
+  footer{text-align:center;color:var(--ink-dim);font-size:11px;margin-top:36px;
+    font-family:'Courier New',monospace;letter-spacing:0.4px;}
+
+  @media (max-width:860px){
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    .grid{grid-template-columns:1fr;}
+    .floor-label{width:60px;font-size:10px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div>
+      <h1>Борлуулалтын мэдээ</h1>
+      <div class="sub">Дотоод тайлан · Talbain ашиглалт &amp; борлуулалтын төлөв</div>
+    </div>
+    <div class="datestamp" id="stamp"></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-proj="itc">ITC ТӨСӨЛ</div>
+    <div class="tab" data-proj="vision">VISION ТӨСӨЛ</div>
+    <div class="tab" data-proj="outreach">БОРЛУУЛАЛТЫН МАРКЕТИНГИЙН ХАНДАЛТ</div>
+  </div>
+
+  <!-- ============ ITC ============ -->
+  <div class="proj active" id="proj-itc"></div>
+
+  <!-- ============ VISION ============ -->
+  <div class="proj" id="proj-vision"></div>
+
+  <!-- ============ OUTREACH ============ -->
+  <div class="proj" id="proj-outreach"></div>
+
+  <footer>Эх сурвалж — New-ITC болон Vision төслийн борлуулалтын мэдээ.xlsx · Автоматаар үүсгэсэн тайлан</footer>
+</div>
+
+<script>
+const DATA = {
+  itc: {
+    "total": 16811.04, "units": 71,
+    "status": [
+      {"name":"Бартер","sum":910.56,"count":5},
+      {"name":"Зарагдаагүй","sum":2028.44,"count":8},
+      {"name":"Зарагдсан","sum":4071.48,"count":10},
+      {"name":"Захиалга авсан","sum":378.9,"count":2},
+      {"name":"Түрээслэгдсэн","sum":3959.94,"count":20},
+      {"name":"Түрээслэгдээгүй","sum":5461.72,"count":25}
+    ],
+    "floors": [
+      {"f":"1","total":804.10,"segs":{"Бартер":61.06,"Зарагдсан":109.51,"Түрээслэгдсэн":633.53}},
+      {"f":"2","total":1223.68,"segs":{"Зарагдсан":372.52,"Түрээслэгдсэн":693.05,"Түрээслэгдээгүй":158.11}},
+      {"f":"3","total":1336.34,"segs":{"Бартер":90.0,"Түрээслэгдээгүй":1246.34}},
+      {"f":"4","total":1584.37,"segs":{"Зарагдсан":1414.37,"Түрээслэгдсэн":170.0}},
+      {"f":"5","total":1373.56,"segs":{"Түрээслэгдсэн":1373.56}},
+      {"f":"6","total":1308.52,"segs":{"Зарагдаагүй":292.97,"Зарагдсан":556.67,"Захиалга авсан":152.9,"Түрээслэгдсэн":305.98}},
+      {"f":"7","total":1425.20,"segs":{"Бартер":436.9,"Зарагдаагүй":935.82,"Түрээслэгдсэн":52.48}},
+      {"f":"8","total":693.96,"segs":{"Бартер":322.6,"Түрээслэгдсэн":371.36}},
+      {"f":"9","total":1086.21,"segs":{"Зарагдсан":1086.21}},
+      {"f":"10","total":958.59,"segs":{"Зарагдсан":532.2,"Түрээслэгдсэн":99.86,"Түрээслэгдээгүй":326.53}},
+      {"f":"11","total":1025.65,"segs":{"Зарагдаагүй":799.65,"Захиалга авсан":226.0}},
+      {"f":"12","total":885.96,"segs":{"Түрээслэгдсэн":260.12,"Түрээслэгдээгүй":625.84}},
+      {"f":"13","total":1074.45,"segs":{"Түрээслэгдээгүй":1074.45}},
+      {"f":"14","total":1074.45,"segs":{"Түрээслэгдээгүй":1074.45}},
+      {"f":"15","total":956.0,"segs":{"Түрээслэгдээгүй":956.0}},
+      {"f":"16","total":0,"segs":{"Түрээслэгдээгүй":0}},
+      {"f":"17","total":0,"segs":{"Түрээслэгдээгүй":0}}
+    ],
+    "contracts": [
+      {"name":"Голомт банк","area":372.52,"amount":7822920000,"date":"2024-12-30","status":"Зарагдсан"},
+      {"name":"Голомт банк","area":377.00,"amount":7917000000,"date":"2024-12-30","status":"Зарагдсан"},
+      {"name":"Интеллегент ХХК","area":152.90,"amount":1834800000,"date":"2024-05-21","status":"Зарагдсан"},
+      {"name":"Б.Нарангэрэл","area":92.18,"amount":1428790000,"date":"2024-06-18","status":"Зарагдсан"},
+      {"name":"Д.Энхзаяа","area":50.07,"amount":600840000,"date":"2024-12-31","status":"Зарагдсан"},
+      {"name":"Нэсткоор ХХК","area":110.00,"amount":1485000000,"date":"2024-07-25","status":"Зарагдсан"},
+      {"name":"Д.Энхзаяа","area":215.29,"amount":2906415000,"date":"2025-06-25","status":"Зарагдсан"},
+      {"name":"Эрдэнэс Оюу Толгой ХХК","area":532.20,"amount":8247000000,"date":"2024-09-17","status":"Зарагдсан"},
+      {"name":"Ц.Батбаатар","area":150.00,"amount":1500000,"date":"2025-06-09","status":"Зарагдсан"},
+      {"name":"Д.Өнөболд","area":90.00,"amount":2400000000,"date":"2025-05-27","status":"Зарагдсан"}
+    ],
+    "rentals": [
+      {"name":"Рийч Фүүд Саплай ХХК","area":178.14,"amount":81516864,"date":"2025-07-01","status":"Түрээслэгдсэн"},
+      {"name":"К Кофе феллоус Монголиа","area":85.01,"amount":46194434,"date":"2024-03-18","status":"Түрээслэгдсэн"},
+      {"name":"Синнзео ХХК","area":71.22,"amount":10184460,"date":null,"status":"Түрээслэгдсэн"},
+      {"name":"Премуим нексус ХХК","area":80.30,"amount":11482900,"date":"2024-07-22","status":"Түрээслэгдсэн"},
+      {"name":"Рэдфин ХХК","area":433.49,"amount":147820090,"date":"2024-07-05","status":"Түрээслэгдсэн"},
+      {"name":"Төгс үзэсгэлэнт групп","area":113.16,"amount":13639200,"date":"2026-01-26","status":"Түрээслэгдсэн"},
+      {"name":"Ай Ти Зоне ХХК","area":113.15,"amount":49288140,"date":"2025-06-16","status":"Түрээслэгдсэн"},
+      {"name":"Ивээл Билгүүн Монгол ХХК","area":33.25,"amount":17290000,"date":"2025-06-01","status":"Түрээслэгдсэн"},
+      {"name":"Премьер Өү Ди","area":371.36,"amount":67401840,"date":"2025-06-13","status":"Түрээслэгдсэн"}
+    ],
+    "finFlag": false
+  },
+  vision: {
+    "total": 9893.95, "units": 60,
+    "status": [
+      {"name":"Бартер","sum":1769.25,"count":13},
+      {"name":"Зарагдаагүй","sum":3796.83,"count":19},
+      {"name":"Зарагдсан","sum":4327.87,"count":28}
+    ],
+    "floors": [
+      {"f":"5","total":1109.56,"segs":{"Бартер":925.0,"Зарагдсан":184.56}},
+      {"f":"6","total":1097.66,"segs":{"Бартер":149.09,"Зарагдаагүй":683.16,"Зарагдсан":265.41}},
+      {"f":"7","total":1099.42,"segs":{"Зарагдаагүй":575.24,"Зарагдсан":524.18}},
+      {"f":"8","total":1017.66,"segs":{"Бартер":505.09,"Зарагдаагүй":327.61,"Зарагдсан":184.96}},
+      {"f":"9","total":1022.77,"segs":{"Зарагдсан":1022.77}},
+      {"f":"10","total":1306.92,"segs":{"Зарагдсан":1306.92}},
+      {"f":"11","total":1022.77,"segs":{"Бартер":190.07,"Зарагдаагүй":165.51,"Зарагдсан":667.19}},
+      {"f":"14","total":1103.04,"segs":{"Зарагдаагүй":931.16,"Зарагдсан":171.88}},
+      {"f":"15","total":1114.15,"segs":{"Зарагдаагүй":1114.15}}
+    ],
+    "contracts": [
+      {"name":"Xiaohua","area":72.97,"amount":171480,"date":"2023-05-01","status":"Зарагдсан"},
+      {"name":"Насанжаргал","area":72.97,"amount":173668,"date":"2023-04-07","status":"Зарагдсан"},
+      {"name":"Х.Эрдэнэбилэг, Д.Нямдаваа","area":171.88,"amount":570272920,"date":"2023-03-10","status":"Зарагдсан"},
+      {"name":"И.Шинэгэрэл","area":72.97,"amount":182425,"date":"2024-03-21","status":"Зарагдсан"},
+      {"name":"Д.Сайнбилэгт","area":111.69,"amount":279225,"date":"2024-07-08","status":"Зарагдсан"},
+      {"name":"Л.Дэлгэрмаа","area":128.74,"amount":386220,"date":"2024-08-01","status":"Зарагдсан"},
+      {"name":"Үенчмөнх Буян ХХК","area":197.37,"amount":592110,"date":"2024-09-16","status":"Зарагдсан"},
+      {"name":"Гомбосүрэн","area":72.87,"amount":182175,"date":"2024-12-25","status":"Зарагдсан"},
+      {"name":"МНЖОЙН ХХК","area":111.99,"amount":291174,"date":"2025-01-23","status":"Зарагдсан"},
+      {"name":"ХАТАН ЗӨГИЙ ТРАНС ХХК","area":1022.77,"amount":2556925,"date":"2025-03-14","status":"Зарагдсан"},
+      {"name":"Жаргалбаяр","area":178.98,"amount":447450,"date":"2025-03-20","status":"Зарагдсан"},
+      {"name":"Буянжаргал","area":152.60,"amount":457800,"date":"2025-03-27","status":"Зарагдсан"},
+      {"name":"Ганчимэг","area":111.99,"amount":335970,"date":"2025-04-03","status":"Зарагдсан"},
+      {"name":"Энхбаатар","area":80.45,"amount":221237,"date":"2025-08-07","status":"Зарагдсан"},
+      {"name":"Туул","area":60.00,"amount":198000,"date":"2025-08-19","status":"Зарагдсан"},
+      {"name":"Энэрэл","area":79.09,"amount":237270,"date":"2025-09-03","status":"Зарагдсан"},
+      {"name":"Туяа","area":79.09,"amount":197725,"date":"2025-09-09","status":"Зарагдсан"},
+      {"name":"Глобал ворлд вайд ХХК","area":1185.76,"amount":3557280,"date":"2025-10-22","status":"Зарагдсан"},
+      {"name":"Борхон сутай групп ХХК","area":80.45,"amount":225260,"date":"2025-11-28","status":"Зарагдсан"},
+      {"name":"Бархүү","area":178.32,"amount":534960,"date":"2025-11-24","status":"Зарагдсан"}
+    ],
+    "rentals": [],
+    "finFlag": true
+  }
+};
+
+const COLORS = {
+  "Зарагдсан":"#C98A3E",
+  "Түрээслэгдсэн":"#5E8A6B",
+  "Бартер":"#7C8AA8",
+  "Захиалга авсан":"#B7B36B",
+  "Зарагдаагүй":"#2C362C",
+  "Түрээслэгдээгүй":"#2C362C"
+};
+const ORDER = ["Зарагдсан","Түрээслэгдсэн","Бартер","Захиалга авсан","Зарагдаагүй","Түрээслэгдээгүй"];
+
+function fmt(n){ return n.toLocaleString('en-US',{maximumFractionDigits:0}); }
+
+function buildElevation(floors){
+  const max = Math.max(...floors.map(f=>f.total), 1);
+  return floors.map(f=>{
+    const segHtml = ORDER.filter(k=>f.segs[k]!==undefined).map(k=>{
+      const pct = f.total>0 ? (f.segs[k]/f.total*100) : 0;
+      const isVacant = (k==="Зарагдаагүй"||k==="Түрээслэгдээгүй");
+      const style = isVacant
+        ? `background:repeating-linear-gradient(135deg, var(--vacant) 0 6px, var(--vacant-border) 6px 7px);`
+        : `background:${COLORS[k]};`;
+      return `<div class="seg" style="width:${pct}%;${style}"><span class="tip">${k}: ${fmt(f.segs[k])} м²</span></div>`;
+    }).join('');
+    const widthPct = (f.total/max*100).toFixed(1);
+    return `<div class="floor-row">
+      <div class="floor-label">${f.f}-р давхар</div>
+      <div class="floor-bar" style="width:${widthPct}%; min-width:120px;">${segHtml}</div>
+      <div class="floor-total">${fmt(f.total)} м²</div>
+    </div>`;
+  }).join('');
+}
+
+function buildStatusBars(statusArr, total){
+  return statusArr.slice().sort((a,b)=>b.sum-a.sum).map(s=>{
+    const pct = (s.sum/total*100);
+    const isVacant = (s.name==="Зарагдаагүй"||s.name==="Түрээслэгдээгүй");
+    const color = COLORS[s.name];
+    const style = isVacant
+      ? `background:repeating-linear-gradient(135deg, var(--vacant) 0 6px, var(--vacant-border) 6px 7px);`
+      : `background:${color};`;
+    return `<div class="status-row">
+      <div class="top"><span class="name">${s.name}</span><span class="nums">${fmt(s.sum)} м² · ${pct.toFixed(1)}% · ${s.count} нэгж</span></div>
+      <div class="status-track"><div class="status-fill" style="width:${pct}%;${style}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function buildLegend(){
+  return ORDER.map(k=>{
+    const isVacant = (k==="Зарагдаагүй"||k==="Түрээслэгдээгүй");
+    const style = isVacant
+      ? `background:repeating-linear-gradient(135deg, var(--vacant) 0 6px, var(--vacant-border) 6px 7px);`
+      : `background:${COLORS[k]};`;
+    return `<div class="legend-item"><span class="swatch" style="${style}"></span>${k}</div>`;
+  }).join('');
+}
+
+function buildTable(floors){
+  let rows='';
+  floors.forEach(f=>{
+    const vacant = (f.segs['Зарагдаагүй']||0) + (f.segs['Түрээслэгдээгүй']||0);
+    ORDER.filter(k=>f.segs[k]!==undefined && f.segs[k]>0).forEach(k=>{
+      const isVacant = (k==="Зарагдаагүй"||k==="Түрээслэгдээгүй");
+      rows += `<tr>
+        <td>${f.f}-р давхар</td>
+        <td><span class="pill"><span class="dot" style="background:${isVacant?'var(--vacant-border)':COLORS[k]}"></span>${k}</span></td>
+        <td class="num">${fmt(f.total)} м²</td>
+        <td class="num">${fmt(vacant)} м²</td>
+        <td class="num">${fmt(f.segs[k])} м²</td>
+      </tr>`;
+    });
+  });
+  return rows;
+}
+
+function fmtM(n){
+  if(n>=1e9) return (n/1e9).toFixed(2)+' тэрбум';
+  if(n>=1e6) return (n/1e6).toFixed(1)+' сая';
+  return fmt(n);
+}
+
+function buildMonthChart(contracts){
+  const byMonth = {};
+  contracts.forEach(c=>{
+    if(!c.date) return;
+    const ym = c.date.slice(0,7);
+    byMonth[ym] = (byMonth[ym]||0) + c.amount;
+  });
+  const months = Object.keys(byMonth).sort();
+  const max = Math.max(...Object.values(byMonth), 1);
+  return months.map(m=>{
+    const h = Math.max((byMonth[m]/max*100),2);
+    const [y,mo] = m.split('-');
+    return `<div class="month-bar">
+      <div class="bar" style="height:${h}%;"><span class="tip">${fmtM(byMonth[m])} ₮</span></div>
+      <div class="lbl">${y}.${mo}</div>
+    </div>`;
+  }).join('');
+}
+
+function buildContractTable(contracts){
+  return contracts.slice().sort((a,b)=> (b.date||'').localeCompare(a.date||'')).map(c=>{
+    const status = c.status || 'Зарагдсан';
+    const isVacant = false;
+    return `
+    <tr>
+      <td><span class="name-toggle" data-name="${c.name}" onclick="this.textContent = this.textContent==='Харах ›' ? this.dataset.name : 'Харах ›'">Харах ›</span></td>
+      <td><span class="pill"><span class="dot" style="background:${COLORS[status]||'var(--accent)'}"></span>${status}</span></td>
+      <td class="num">${fmt(c.area)} м²</td>
+      <td class="num"><span class="amt-toggle" data-amt="${fmt(c.amount)} ₮" onclick="this.textContent = this.textContent==='Харах ›' ? this.dataset.amt : 'Харах ›'">Харах ›</span></td>
+      <td class="num">${c.date||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function buildFinanceBlock(title, contracts, colorKey){
+  if(contracts.length===0){
+    return `<div style="margin-top:24px;">
+      <h3 style="font-family:Georgia,serif;font-size:13.5px;color:var(--ink-dim);margin:0 0 10px;">${title}</h3>
+      <div style="font-size:12px;color:var(--ink-dim);font-family:'Courier New',monospace;">Мэдээлэл байхгүй</div>
+    </div>`;
+  }
+  const total = contracts.reduce((a,c)=>a+c.amount,0);
+  const totalArea = contracts.reduce((a,c)=>a+c.area,0);
+  const avgPrice = totalArea>0 ? total/totalArea : 0;
+  const uid = (title+colorKey).replace(/[^a-zA-Z0-9]/g,'');
+  return `
+    <div style="margin-top:28px;">
+      <h3 style="font-family:Georgia,serif;font-size:13.5px;color:${COLORS[colorKey]};margin:0 0 14px;">${title} — <span class="amt-toggle" data-amt="${fmtM(total)} ₮" onclick="this.textContent = this.textContent==='Харах ›' ? this.dataset.amt : 'Харах ›'">Харах ›</span></h3>
+      <div class="fin-kpis">
+        <div class="kpi"><div class="label">Нийт гэрээний дүн</div><div class="value"><span class="amt-toggle" data-amt="${fmtM(total)} ₮" onclick="this.textContent = this.textContent==='Харах ›' ? this.dataset.amt : 'Харах ›'">Харах ›</span></div></div>
+        <div class="kpi"><div class="label">Гэрээт талбай</div><div class="value">${fmt(totalArea)}<span>м²</span></div></div>
+        <div class="kpi"><div class="label">Дундаж үнэ</div><div class="value"><span class="amt-toggle" data-amt="${fmt(avgPrice)} ₮/м²" onclick="this.textContent = this.textContent==='Харах ›' ? this.dataset.amt : 'Харах ›'">Харах ›</span></div></div>
+      </div>
+      <div class="month-chart">${buildMonthChart(contracts)}</div>
+      <table style="margin-top:18px;">
+        <thead><tr><th>Захиалагч</th><th>Төлөв</th><th class="num">Талбай</th><th class="num">Гэрээний дүн</th><th class="num">Огноо</th></tr></thead>
+        <tbody>${buildContractTable(contracts)}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function buildFinance(d){
+  const flag = d.finFlag ? `<span class="fin-flag">Дата дутуу — зөвхөн жишээ</span>` : '';
+  return `
+    <div class="fin-panel">
+      <h2 style="font-family:Georgia,serif;font-size:15px;margin:0;display:inline-block;">Борлуулалтын дүн — гэрээт орлого</h2>${flag}
+      <div class="desc" style="margin-top:6px;">CONTRACT VALUE BY SIGNING DATE ${d.finFlag ? '· эх дата зарим мөр #ERROR! агуулсан тул цэвэрлэгдсэн дата дээр үндэслэв' : ''}</div>
+      ${buildFinanceBlock('Зарагдсан', d.contracts, 'Зарагдсан')}
+      ${buildFinanceBlock('Түрээслэгдсэн', d.rentals||[], 'Түрээслэгдсэн')}
+    </div>
+  `;
+}
+
+
+const OUTREACH = {
+  note: "Эх сурвалж: 2026.06.01–06.22 хооронд гарсан Маркетинг & Борлуулалтын тайлан. Сошиал хандалтын тоон үзүүлэлт эх PPT-д Social report slide зураг/screenshot хэлбэрээр орсон тул гаргаж авах боломжгүй байв.",
+  seoul: { m:"06.01–06.22", calls:173, meetings:11, contracts:5 },
+  itc: { m:"06.01–06.22", calls:29, meetings:7, contracts:0 },
+  vision: { m:"06.01–06.22", calls:73, meetings:3, contracts:3 }
+};
+
+const MARKETING_TASKS = {
+  seoul: {
+    "1 сар": ["Өдөрлөг зарлах","Чат бот угсрах","Facebook group-д баннер байршуулах","Гадаадад байгаа Монголчууд сонсдог FM, суваг сонгож гэрээлэх","Rent To Own Page хуудас идэвхжүүлж эхлэх"],
+    "2 сар": ["Өдөрлөг зарлах","Ikon дээр мэдээ гаргах","Брошур хэвлэлт"],
+    "3 сар": ["SMS marketing","Хулдаасан хэвлэл"],
+    "4 сар": ["Эвент зохион байгуулах","Lemon press мэдээ гаргах"],
+    "5 сар": ["Event зохион байгуулах","Influencer ашиглаж контент хийх","cbnc.mn дээр мэдээ гаргах","Брошур хэвлүүлэх"],
+    "6 сар": ["СМС явуулах","FM, зар сурталчилгаа явуулах"]
+  },
+  itc: {
+    "1 сар": ["Lobby Activation","Брошур хэвлэл"],
+    "2 сар": ["Lobby activation – Valentines Day","Lemon Press banner","Lemon 101 project","Ads smart banner","Viber цацах"],
+    "3 сар": ["Lobby activation – Womans day, Art lobby","Lemon 101","SMS marketing","Хулдаасан хэвлэл"],
+    "4 сар": ["Lobby activation – Art lobby","Lemon 101","News.mn нийтлэл","Ikon мэдээ","Billboard реклам","Influencer marketing"],
+    "5 сар": ["Lobby activation – Tenant хамтарсан идэвхжүүлэлт","Lemon 101","Viber мэдээлэл хүргэх"],
+    "6 сар": ["Lobby activation – Childrens day, Friday lobby","SMS"]
+  },
+  vision: {
+    "1 сар": ["Boost","Борлуулалтын хэсэг бэлдэх","EDGE стандартаар нийтлэл бэлдэх","Макет хүлээж авах","Вэб сайтны захиалга өгөх"],
+    "2 сар": ["Ikon мэдээ өгөх /EDGE Standart/","СМС маркетинг /хойшлуулах/","Visionbusinesstower.mn web гаргах"],
+    "3 сар": ["Influencer REEL","Unread","Viber"],
+    "4 сар": ["Visionbusinesstower.mn хөгжүүлэлт өөрчлөлт","Хашааны хэвлэл","Барилга дээр давхар бүрийн тоог хэвлүүлэх, кран дээр VISION хэвлүүлэх"],
+    "5 сар": ["TVC хийлгэх","Influencer REEL","Ikon","SMS"],
+    "6 сар": ["TVC","Фото зураг авалт хийлгэх","Viber marketing"]
+  }
+};
+
+function buildMarketingTasks(key){
+  const tasks = MARKETING_TASKS[key];
+  if(!tasks) return '';
+  return Object.keys(tasks).map(month=>`
+    <div style="margin-top:10px;">
+      <div style="font-family:Georgia,serif;font-size:12.5px;color:var(--ink);margin-bottom:4px;">${month}</div>
+      <ul style="margin:0 0 0 18px;padding:0;font-size:12px;color:var(--ink-dim);line-height:1.6;">
+        ${tasks[month].map(t=>`<li>${t}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+function buildOutreachProject(title, key, color){
+  const d = OUTREACH[key];
+  return `
+    <div class="fin-panel" style="margin-top:0;">
+      <h2 style="font-family:Georgia,serif;font-size:15px;margin:0 0 4px;color:${color};">${title}</h2>
+      <div class="desc">ДУУДЛАГА, УУЛЗАЛТ, ГЭРЭЭ — ${d.m}</div>
+      <table style="margin-top:14px;">
+        <thead><tr><th>Үзүүлэлт</th><th class="num">Тоо</th></tr></thead>
+        <tbody>
+          <tr><td>Дуудлага</td><td class="num">${d.calls}</td></tr>
+          <tr><td>Уулзалт</td><td class="num">${d.meetings}</td></tr>
+          <tr><td>Гэрээ</td><td class="num"><span class="amt-toggle" data-amt="${d.contracts}" onclick="this.textContent = this.textContent==='Харах ›' ? this.dataset.amt : 'Харах ›'">Харах ›</span></td></tr>
+        </tbody>
+      </table>
+
+      <div class="desc" style="margin-top:22px;">СОШИАЛ ХАНДАЛТ</div>
+      <div style="font-size:12px;color:var(--ink-dim);font-family:'Courier New',monospace;margin-top:8px;">
+        Эх тайланд Social report slide зураг/screenshot хэлбэрээр орсон тул тоон дата гаргаж авах боломжгүй байв.
+      </div>
+
+      <div class="desc" style="margin-top:22px;">МАРКЕТИНГИЙН ТӨЛӨВЛӨГӨӨ — САРААР</div>
+      ${buildMarketingTasks(key)}
+    </div>
+  `;
+}
+
+function renderOutreach(){
+  const html = `
+    <div class="desc" style="margin-bottom:18px;">${OUTREACH.note}</div>
+    <div class="grid" style="grid-template-columns:1fr;">
+      ${buildOutreachProject('СӨҮЛ ГАРДЕН — Борлуулалтын маркетингийн хандалт', 'seoul', 'var(--accent-2)')}
+    </div>
+    <div style="height:1px;"></div>
+    <div class="grid" style="grid-template-columns:1fr;margin-top:1px;">
+      ${buildOutreachProject('ITC — Борлуулалтын маркетингийн хандалт', 'itc', 'var(--accent)')}
+    </div>
+    <div style="height:1px;"></div>
+    <div class="grid" style="grid-template-columns:1fr;margin-top:1px;">
+      ${buildOutreachProject('VISION — Борлуулалтын маркетингийн хандалт', 'vision', 'var(--accent-2)')}
+    </div>
+  `;
+  document.getElementById('proj-outreach').innerHTML = html;
+}
+
+function render(key){
+  const d = DATA[key];
+  const occupiedStates = ["Зарагдсан","Түрээслэгдсэн","Бартер","Захиалга авсан"];
+  const vacant = d.status.filter(s=>!occupiedStates.includes(s.name)).reduce((a,s)=>a+s.sum,0);
+  const sold = d.status.filter(s=>s.name==="Зарагдсан").reduce((a,s)=>a+s.sum,0);
+  const rented = d.status.filter(s=>s.name==="Түрээслэгдсэн").reduce((a,s)=>a+s.sum,0);
+  const soldPct = (sold/d.total*100).toFixed(1);
+  const rentedPct = (rented/d.total*100).toFixed(1);
+
+  const html = `
+    <div class="kpis">
+      <div class="kpi"><div class="label">Нийт талбай</div><div class="value">${fmt(d.total)}<span>м²</span></div></div>
+      <div class="kpi accent"><div class="label">Зарагдсан</div><div class="value">${fmt(sold)}<span>м²</span></div><div class="kpi-pct">${soldPct}%</div></div>
+      <div class="kpi accent"><div class="label">Түрээслэгдсэн</div><div class="value">${fmt(rented)}<span>м²</span></div><div class="kpi-pct">${rentedPct}%</div></div>
+      <div class="kpi"><div class="label">Сул талбай</div><div class="value">${fmt(vacant)}<span>м²</span></div></div>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <h2>Барилгын зүсэлт — давхар тус бүрийн төлөв</h2>
+        <div class="desc">FLOOR-BY-FLOOR OCCUPANCY ELEVATION</div>
+        <div class="elevation">${buildElevation(d.floors)}</div>
+        <div class="legend">${buildLegend()}</div>
+      </div>
+      <div class="panel">
+        <h2>Төлвийн задаргаа</h2>
+        <div class="desc">STATUS BREAKDOWN BY AREA</div>
+        <div class="status-bars">${buildStatusBars(d.status, d.total)}</div>
+      </div>
+    </div>
+    <div class="table-panel">
+      <h2 style="font-family:Georgia,serif;font-size:15px;margin:0 0 16px;">Дэлгэрэнгүй — давхар, төлөв, талбай</h2>
+      <table>
+        <thead><tr><th>Давхар</th><th>Төлөв</th><th class="num">Нийт талбай</th><th class="num">Үлдсэн талбай</th><th class="num">Талбай</th></tr></thead>
+        <tbody>${buildTable(d.floors)}</tbody>
+      </table>
+    </div>
+    ${buildFinance(d)}
+  `;
+  document.getElementById('proj-'+key).innerHTML = html;
+}
+
+render('itc');
+render('vision');
+renderOutreach();
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.proj').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('proj-'+tab.dataset.proj).classList.add('active');
+  });
+});
+
+document.getElementById('stamp').textContent = new Date().toLocaleDateString('mn-MN', {year:'numeric',month:'long',day:'numeric'});
+</script>
+</body>
+</html>
